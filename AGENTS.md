@@ -1,0 +1,60 @@
+# AGENTS.md
+
+ProjDesk is an app made with [nanoui](https://github.com/justrach/nanoui)
+in Zig 0.17: native UI drawn by nanoui itself (Metal on macOS/iOS, OpenGL/CPU
+on Linux/Android, Direct3D 11 on Windows, WebGPU in browsers), or a webview page.
+
+## Commands
+
+```sh
+nui check --lines               # fmt check, <= 600 lines/file, build, and offscreen tests
+nui build                       # compile (`--target linux|windows|ios-sim|android|web`, `--release`)
+nui test                        # the tests: views rendered offscreen with ui.Tester (`--portable`)
+nui dev --test                  # re-run tests automatically on every file save
+nui snapshot --out shot.png     # build, then render the app to a PNG, no window
+nui snapshot --out shot.png --script "click:Increment;click:Increment"
+nui gen                         # generate nanoui.js and nanoui.d.ts (for page apps)
+nui run                         # open the app's window (for people, not agents)
+nui doctor                      # check Zig and the platform toolchains
+```
+
+Every command takes `--json` for output a program can read.
+
+## Rules
+
+- **Never open windows while working.** Check what the app looks like with
+  `nui snapshot` (open the PNG), and what it does with tests through
+  `ui.Tester` (`src/tests.zig`). `nui run` is for people.
+- **Keep every file at most 600 lines.** Split by responsibility before
+  growing past 600 lines (`nui check --lines` enforces it).
+- **A view is a function of the state.** `State.view` in `src/app/state.zig` draws
+  everything each frame; widgets report input as they're drawn
+  (`if (ui.button(c, "Save", .{}).clicked) …`). Keep ids stable with
+  `ui.key(c, …)` for items in lists.
+- **Every behavior gets a test** in `src/tests.zig`: `t.clickText`,
+  `t.typeText`, `t.hasText`, `t.screenshot("/tmp/x.png")`.
+- **Tests bring their own files.** A case writes its fixtures into
+  `std.testing.tmpDir` or `@embedFile`s them from `src/assets/`; no test
+  reads anything out of `.agentcache` (or any other folder of the checkout).
+- Script steps for `--script`: `click:TEXT`, `type:TEXT`, `key:enter`,
+  `wait:SECONDS`, `live:SECONDS` (the real event loop), separated by `;`.
+
+## Layout
+
+```
+build.zig       the app, `run`, `test`, iOS/Android/WebGPU targets
+build.zig.zon   nanoui, pinned
+src/main.zig    the window (or webview setup for `--template page`)
+src/app/        the state (`state.zig`) and its command families
+src/data/       the document model, the SQLite store, schema and migrations
+src/files/      the file package: ZIP, working copy, preview, thumbnails
+src/canvas/     the mind map's geometry, strokes and menu
+src/views/      every panel of the window (shell, sidebar, inspector, …)
+src/ui/         palette, small widgets, icons, the glyph page
+src/tests.zig   the app's tests; the cases live in src/tests/
+src/assets/     the window icons and the Windows resource script
+```
+
+nanoui's README lists the widgets (`ui.div(c).row().gap(8)…`, text,
+buttons, inputs, lists), `nanoui.kit` (menus, dialogs, toasts, tabs) and
+`ui.motion` (springs, presence, layout animation).
